@@ -1,0 +1,74 @@
+mod ratchet
+
+pub struct RatchetState {
+    step: i64,
+    chain_key_hex: str,
+}
+
+pub fn rt_clamp_step(s: i64) -> i64
+    post (out) => out >= 0 && out <= 1000000
+{
+    if s < 0 {
+        return 0
+    }
+    if s > 1000000 {
+        return 1000000
+    }
+    return s
+}
+
+pub fn ratchet_init(pod_seed: str) -> RatchetState {
+    let seed_input: str = str_concat("sonar-rt-init|", pod_seed)
+    let digest = crypto_blake2b(seed_input)
+    let key_hex: str = crypto_bytes_to_hex(digest)
+    return RatchetState {
+        step: 0,
+        chain_key_hex: key_hex,
+    }
+}
+
+pub fn ratchet_next(st: RatchetState, context_tag: str) -> RatchetState {
+    let next_step: i64 = rt_clamp_step(st.step + 1)
+    let p1: str = str_concat(st.chain_key_hex, "|")
+    let p2: str = str_concat(p1, i64_to_str(next_step))
+    let p3: str = str_concat(p2, "|")
+    let material: str = str_concat(p3, context_tag)
+    let next_key_hex: str = crypto_bytes_to_hex(crypto_blake2b(material))
+    return RatchetState {
+        step: next_step,
+        chain_key_hex: next_key_hex,
+    }
+}
+
+pub fn ratchet_pulse_token(st: RatchetState, intent_code: i64) -> str {
+    let p1: str = str_concat(st.chain_key_hex, "|")
+    let p2: str = str_concat(p1, i64_to_str(st.step))
+    let p3: str = str_concat(p2, "|")
+    let material: str = str_concat(p3, i64_to_str(intent_code))
+    let hex_str: str = crypto_bytes_to_hex(crypto_blake2b(material))
+    return str_slice(hex_str, 0, 4)
+}
+
+pub fn test_rt_clamp_step() {
+    assert(rt_clamp_step(-10) == 0)
+    assert(rt_clamp_step(0) == 0)
+    assert(rt_clamp_step(42) == 42)
+    assert(rt_clamp_step(1000000) == 1000000)
+    assert(rt_clamp_step(2500000) == 1000000)
+}
+
+pub fn test_ratchet_forward_secrecy_mutates_every_pulse() {
+    let st0: RatchetState = ratchet_init("seabox-pod-alpha")
+    assert(st0.step == 0)
+    let st1: RatchetState = ratchet_next(st0, "pulse-1")
+    let st2: RatchetState = ratchet_next(st1, "pulse-2")
+    assert(st1.step == 1)
+    assert(st2.step == 2)
+    assert(!str_eq(st0.chain_key_hex, st1.chain_key_hex))
+    assert(!str_eq(st1.chain_key_hex, st2.chain_key_hex))
+    let tok1: str = ratchet_pulse_token(st1, 2)
+    let tok2: str = ratchet_pulse_token(st2, 2)
+    assert(str_len(tok1) == 4)
+    assert(str_len(tok2) == 4)
+    assert(!str_eq(tok1, tok2))
+}

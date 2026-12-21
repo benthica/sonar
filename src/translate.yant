@@ -1,0 +1,74 @@
+mod translate
+
+import dialect
+
+fn parse_pos_i64(s: str, default_val: i64) -> i64 {
+    let n: i64 = str_len(s)
+    if n == 0 {
+        return default_val
+    }
+    let mut acc: i64 = 0
+    let mut i: i64 = 0
+    while i < n {
+        let ch: str = str_slice(s, i, i + 1)
+        match parse_digit(ch) {
+            Some(d) => {
+                acc = acc * 10 + d
+            }
+            None => {
+                return default_val
+            }
+        }
+        i = i + 1
+    }
+    return acc
+}
+
+fn main() -> i64
+    uses [IO, Env, Clock]
+{
+    let mut pulse: str = ""
+    match cli_flag("pulse") {
+        Some(v) => { pulse = v }
+        None => {}
+    }
+
+    let mut pod: str = "seabox-pod-alpha"
+    match cli_flag("pod") {
+        Some(v) => {
+            if str_len(v) > 0 {
+                pod = v
+            }
+        }
+        None => {}
+    }
+
+    let mut gen: i64 = 1
+    match cli_flag("gen") {
+        Some(v) => {
+            gen = parse_pos_i64(v, 1)
+        }
+        None => {}
+    }
+
+    if str_len(pulse) == 0 {
+        print("usage: translate --pulse <sonar_pulse> [--pod <pod_seed>] [--gen <generation>]")
+        return 1
+    }
+
+    let now_ms: i64 = clock_now_ms()
+    let utc: str = time_format_utc(now_ms, "%Y-%m-%dT%H:%M:%SZ")
+
+    match decode_pulse(pulse, gen, pod) {
+        Some(f) => {
+            let p1: str = str_concat("[", utc)
+            let p2: str = str_concat(p1, "] ROSETTA: ")
+            print(str_concat(p2, translate_human(f)))
+            return 0
+        }
+        None => {
+            print("ROSETTA_REJECTED: unknown pod/generation")
+            return 2
+        }
+    }
+}
