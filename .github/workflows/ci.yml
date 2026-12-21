@@ -17,16 +17,21 @@ jobs:
           git clone --depth 1 https://github.com/yantna/yant.git /tmp/yant
           cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
           echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
-      - name: Check manifest policy, pure modules audit & formal proof
+      - name: Check manifest policy, CLI translator, pure modules audit & formal proofs
         run: |
           yant check --manifest yant.toml
+          yant check src/translate.yant
           yant audit src/dialect.yant | grep "pure module"
           yant audit src/channel.yant | grep "pure module"
+          yant audit src/ratchet.yant | grep "pure module"
           yant prove --emit-smt2 src/dialect.yant
-      - name: Run dialect & crypto envelope unit tests
+          yant prove --emit-smt2 src/ratchet.yant
+      - name: Run dialect, channel & ratchet unit tests
         run: |
           yant test --ai src/dialect.yant
           yant test --ai src/channel.yant
-      - name: Run live Sonar PQC + Honey Dialect demo
+          yant test --ai src/ratchet.yant
+      - name: Run live Sonar v0.2 demo & CLI Rosetta Translator
         run: |
           yant run --manifest yant.toml
+          yant run src/translate.yant -- --pulse "#a331.09800.intruder" --gen 1 --pod seabox-pod-alpha

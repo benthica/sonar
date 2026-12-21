@@ -2,53 +2,59 @@ mod main
 
 import dialect
 import channel
+import ratchet
 
 fn main() -> i64
     uses [IO, Crypto.Rng]
 {
-    print("=== Sonar v0.1 — Private Evolving Swimmer Dialect ===")
+    print("=== Sonar v0.2 — X-Wing (FIPS-203) + ML-DSA-65 (FIPS-204) + Acoustic Ratchet ===")
 
-    // 1. Pod A ("seabox-pod-alpha", gen=1) establishes PQC keypairs & shared secret
-    let sender_kp: str = pqc_kem_keygen()
-    let receiver_kp: str = pqc_kem_keygen()
-    let wrong_kp: str = pqc_kem_keygen()
-
-    let sender_pk: str = split_pk(sender_kp)
-    let sender_sk: str = split_sk(sender_kp)
-    let receiver_pk: str = split_pk(receiver_kp)
-    let receiver_sk: str = split_sk(receiver_kp)
-    let wrong_sk: str = split_sk(wrong_kp)
-
-    let enc: str = pqc_kem_encap(receiver_pk)
-    let ct_hex: str = split_ct(enc)
+    // 1. Real Post-Quantum Keypairs: X-Wing KEM (ML-KEM-768 + X25519) & ML-DSA-65 signatures
+    let receiver_kem: XWingKeyPair = crypto_xwing_keygen()
+    let wrong_kem: XWingKeyPair = crypto_xwing_keygen()
+    let sender_sig: MlDsa65KeyPair = crypto_mldsa65_keygen()
     let nonce: bytes[24] = csprng_bytes()
 
-    // 2. Encode compact Sonar pulse (~5x smaller than JSON) + seal with PQC & Honey Encryption
+    // 2. Encode compact Sonar pulse (~5x smaller than JSON)
     let frame: SonarFrame = make_frame(1, SonarIntent.Quarantine, 9800, "intruder")
     let pulse: str = encode_pulse(frame, "seabox-pod-alpha")
     print(str_concat("sonar_pulse (gen=1): ", pulse))
 
-    match pqc_kem_decap(receiver_sk, ct_hex) {
-        Ok(pod_secret) => {
-            let env: SealedPulse = seal_with_key(pod_secret, nonce, sender_sk, pulse, ct_hex, 1)
-            let sig_ok: bool = verify_pulse_sig(sender_pk, env)
-            print_bool(sig_ok)
+    // 3. Seal with X-Wing shared secret + Honey Encryption + ML-DSA-65 signature
+    match crypto_xwing_encapsulate(receiver_kem.public_key) {
+        Ok(enc) => {
+            let honey_ct: str = honey_encrypt(enc.shared_secret, nonce, pulse)
+            match crypto_mldsa65_sign(sender_sig.private_key, honey_ct) {
+                Ok(sig) => {
+                    let sig_ok: bool = crypto_mldsa65_verify(sender_sig.public_key, honey_ct, sig)
+                    let mut sig_label: str = "false"
+                    if sig_ok {
+                        sig_label = "true"
+                    }
+                    print(str_concat("mldsa65_sig_valid:   ", sig_label))
 
-            // 3. Authorized pod peer decrypts, decodes dialect, and translates for Human (90/10)
-            let dec_pulse: str = open_with_key(pod_secret, nonce, env, "~0000.00120.")
-            print(str_concat("peer_decoded_pulse:  ", dec_pulse))
-            match decode_pulse(dec_pulse, 1, "seabox-pod-alpha") {
-                Some(f) => {
-                    print(str_concat("human_rosetta (10%): ", translate_human(f)))
-                }
-                None => {
-                    print("peer decode error")
-                }
-            }
+                    let env: SealedPulse = SealedPulse {
+                        ct_hex: "xwing-fips203",
+                        honey_ct: honey_ct,
+                        sig_hex: "mldsa65-fips204",
+                        generation: 1,
+                    }
 
-            // 4. Outsider with wrong PQC key gets plausible Honey decoy (zero error oracle!)
-            match pqc_kem_decap(wrong_sk, ct_hex) {
-                Ok(wrong_secret) => {
+                    // Authorized pod peer decapsulates X-Wing ciphertext & opens Honey envelope
+                    let pod_secret: secret[bytes[32]] = crypto_xwing_decapsulate(receiver_kem.private_key, enc.ciphertext)
+                    let dec_pulse: str = open_with_key(pod_secret, nonce, env, "~0000.00120.")
+                    print(str_concat("peer_decoded_pulse:  ", dec_pulse))
+                    match decode_pulse(dec_pulse, 1, "seabox-pod-alpha") {
+                        Some(f) => {
+                            print(str_concat("human_rosetta (10%): ", translate_human(f)))
+                        }
+                        None => {
+                            print("peer decode error")
+                        }
+                    }
+
+                    // Outsider with wrong X-Wing private key gets plausible Honey decoy (zero error oracle!)
+                    let wrong_secret: secret[bytes[32]] = crypto_xwing_decapsulate(wrong_kem.private_key, enc.ciphertext)
                     let decoy: str = open_with_key(wrong_secret, nonce, env, "~0000.00120.")
                     print(str_concat("outsider_honey_decoy: ", decoy))
                     print_bool(str_starts_with(decoy, "~0000.00120."))
@@ -59,6 +65,16 @@ fn main() -> i64
         }
         Err(e) => { print(e) }
     }
+
+    // 4. Acoustic Ratchet (Forward Secrecy: every pulse mutates chain key & token)
+    let rt0: RatchetState = ratchet_init("seabox-pod-alpha")
+    let rt1: RatchetState = ratchet_next(rt0, "pulse-1")
+    let rt2: RatchetState = ratchet_next(rt1, "pulse-2")
+    let tok1: str = ratchet_pulse_token(rt1, intent_to_code(SonarIntent.Quarantine))
+    let tok2: str = ratchet_pulse_token(rt2, intent_to_code(SonarIntent.Quarantine))
+    print(str_concat("ratchet_pulse_1_tok: ", tok1))
+    print(str_concat("ratchet_pulse_2_tok: ", tok2))
+    print_bool(!str_eq(tok1, tok2))
 
     // 5. Generation rotation (gen=1 -> gen=2) mutates dialect lexicon automatically
     let frame_g2: SonarFrame = make_frame(2, SonarIntent.Quarantine, 9800, "intruder")
