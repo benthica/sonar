@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-sonar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Yant compiler from yantna/yant
+        run: |
+          git clone --depth 1 https://github.com/yantna/yant.git /tmp/yant
+          cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
+          echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
+      - name: Check manifest policy, pure modules audit & formal proof
+        run: |
+          yant check --manifest yant.toml
+          yant audit src/dialect.yant | grep "pure module"
+          yant audit src/channel.yant | grep "pure module"
+          yant prove --emit-smt2 src/dialect.yant
+      - name: Run dialect & crypto envelope unit tests
+        run: |
+          yant test --ai src/dialect.yant
+          yant test --ai src/channel.yant
+      - name: Run live Sonar PQC + Honey Dialect demo
+        run: |
+          yant run --manifest yant.toml

@@ -1,0 +1,284 @@
+mod dialect
+
+pub struct SonarFrame {
+    generation: i64,
+    intent_code: i64,
+    score_bps: i64,
+    tag: str,
+}
+
+pub enum SonarIntent {
+    Healthy,
+    Throttle,
+    Quarantine,
+    Escalate,
+    Heartbeat,
+}
+
+pub fn intent_to_code(i: SonarIntent) -> i64 {
+    match i {
+        SonarIntent.Healthy => { return 0 }
+        SonarIntent.Throttle => { return 1 }
+        SonarIntent.Quarantine => { return 2 }
+        SonarIntent.Escalate => { return 3 }
+        SonarIntent.Heartbeat => { return 4 }
+    }
+    return 3
+}
+
+pub fn intent_from_code(code: i64) -> SonarIntent {
+    if code == 0 { return SonarIntent.Healthy }
+    if code == 1 { return SonarIntent.Throttle }
+    if code == 2 { return SonarIntent.Quarantine }
+    if code == 3 { return SonarIntent.Escalate }
+    if code == 4 { return SonarIntent.Heartbeat }
+    return SonarIntent.Escalate
+}
+
+pub fn make_frame(generation: i64, intent: SonarIntent, score_bps: i64, tag: str) -> SonarFrame {
+    return SonarFrame {
+        generation: generation,
+        intent_code: intent_to_code(intent),
+        score_bps: score_bps,
+        tag: tag,
+    }
+}
+
+pub fn clamp_bps(v: i64) -> i64
+    post (out) => out >= 0 && out <= 10000
+{
+    if v < 0 {
+        return 0
+    }
+    if v > 10000 {
+        return 10000
+    }
+    return v
+}
+
+pub fn intent_sigil(i: SonarIntent) -> str {
+    match i {
+        SonarIntent.Healthy => return "~",
+        SonarIntent.Throttle => return "!",
+        SonarIntent.Quarantine => return "#",
+        SonarIntent.Escalate => return "?",
+        SonarIntent.Heartbeat => return "@",
+    }
+    return "?"
+}
+
+pub fn intent_name(i: SonarIntent) -> str {
+    match i {
+        SonarIntent.Healthy => return "HEALTHY",
+        SonarIntent.Throttle => return "THROTTLE",
+        SonarIntent.Quarantine => return "QUARANTINE",
+        SonarIntent.Escalate => return "ESCALATE",
+        SonarIntent.Heartbeat => return "HEARTBEAT",
+    }
+    return "ESCALATE"
+}
+
+pub fn pod_lexicon_token(generation: i64, pod_seed: str, intent: SonarIntent) -> str {
+    let p1 = str_concat("sonar-lex|", pod_seed)
+    let p2 = str_concat(p1, "|gen=")
+    let p3 = str_concat(p2, i64_to_str(generation))
+    let p4 = str_concat(p3, "|")
+    let seed_str = str_concat(p4, intent_name(intent))
+    let digest = crypto_blake2b(seed_str)
+    let hex_str = crypto_bytes_to_hex(digest)
+    return str_slice(hex_str, 0, 4)
+}
+
+pub fn pad_5digit(v: i64) -> str {
+    let c = clamp_bps(v)
+    let raw = i64_to_str(c)
+    if c < 10 {
+        return str_concat("0000", raw)
+    }
+    if c < 100 {
+        return str_concat("000", raw)
+    }
+    if c < 1000 {
+        return str_concat("00", raw)
+    }
+    if c < 10000 {
+        return str_concat("0", raw)
+    }
+    return raw
+}
+
+pub fn encode_pulse(f: SonarFrame, pod_seed: str) -> str {
+    let intent: SonarIntent = intent_from_code(f.intent_code)
+    let sigil = intent_sigil(intent)
+    let token4 = pod_lexicon_token(f.generation, pod_seed, intent)
+    let score5 = pad_5digit(f.score_bps)
+    let head = str_concat(sigil, token4)
+    let with_dot1 = str_concat(head, ".")
+    let with_score = str_concat(with_dot1, score5)
+    let with_dot2 = str_concat(with_score, ".")
+    return str_concat(with_dot2, f.tag)
+}
+
+pub fn parse_digit(ch: str) -> opt[i64] {
+    if str_eq(ch, "0") {
+        return Some(0)
+    }
+    if str_eq(ch, "1") {
+        return Some(1)
+    }
+    if str_eq(ch, "2") {
+        return Some(2)
+    }
+    if str_eq(ch, "3") {
+        return Some(3)
+    }
+    if str_eq(ch, "4") {
+        return Some(4)
+    }
+    if str_eq(ch, "5") {
+        return Some(5)
+    }
+    if str_eq(ch, "6") {
+        return Some(6)
+    }
+    if str_eq(ch, "7") {
+        return Some(7)
+    }
+    if str_eq(ch, "8") {
+        return Some(8)
+    }
+    if str_eq(ch, "9") {
+        return Some(9)
+    }
+    return None
+}
+
+pub fn parse_5digit(s: str) -> opt[i64] {
+    if str_len(s) != 5 {
+        return None
+    }
+    let d0 = parse_digit(str_slice(s, 0, 1))?
+    let d1 = parse_digit(str_slice(s, 1, 2))?
+    let d2 = parse_digit(str_slice(s, 2, 3))?
+    let d3 = parse_digit(str_slice(s, 3, 4))?
+    let d4 = parse_digit(str_slice(s, 4, 5))?
+    let val = d0 * 10000 + d1 * 1000 + d2 * 100 + d3 * 10 + d4
+    if val > 10000 {
+        return None
+    }
+    return Some(val)
+}
+
+pub fn check_intent_match(sigil: str, token4: str, generation: i64, pod_seed: str, candidate: SonarIntent) -> bool {
+    if !str_eq(sigil, intent_sigil(candidate)) {
+        return false
+    }
+    let expected_tok = pod_lexicon_token(generation, pod_seed, candidate)
+    return ct_eq(token4, expected_tok)
+}
+
+pub fn match_intent(sigil: str, token4: str, generation: i64, pod_seed: str) -> opt[SonarIntent] {
+    if check_intent_match(sigil, token4, generation, pod_seed, SonarIntent.Healthy) {
+        return Some(SonarIntent.Healthy)
+    }
+    if check_intent_match(sigil, token4, generation, pod_seed, SonarIntent.Throttle) {
+        return Some(SonarIntent.Throttle)
+    }
+    if check_intent_match(sigil, token4, generation, pod_seed, SonarIntent.Quarantine) {
+        return Some(SonarIntent.Quarantine)
+    }
+    if check_intent_match(sigil, token4, generation, pod_seed, SonarIntent.Escalate) {
+        return Some(SonarIntent.Escalate)
+    }
+    if check_intent_match(sigil, token4, generation, pod_seed, SonarIntent.Heartbeat) {
+        return Some(SonarIntent.Heartbeat)
+    }
+    return None
+}
+
+pub fn decode_pulse(pulse: str, generation: i64, pod_seed: str) -> opt[SonarFrame] {
+    let n = str_len(pulse)
+    if n < 12 {
+        return None
+    }
+    let dot1 = str_slice(pulse, 5, 6)
+    if !str_eq(dot1, ".") {
+        return None
+    }
+    let dot2 = str_slice(pulse, 11, 12)
+    if !str_eq(dot2, ".") {
+        return None
+    }
+    let sigil = str_slice(pulse, 0, 1)
+    let token4 = str_slice(pulse, 1, 5)
+    let score5 = str_slice(pulse, 6, 11)
+    let tag = str_slice(pulse, 12, n)
+    let score = parse_5digit(score5)?
+    let intent = match_intent(sigil, token4, generation, pod_seed)?
+    return Some(SonarFrame { generation: generation, intent_code: intent_to_code(intent), score_bps: score, tag: tag })
+}
+
+pub fn translate_human(f: SonarFrame) -> str {
+    let intent: SonarIntent = intent_from_code(f.intent_code)
+    let p1 = str_concat("[gen=", i64_to_str(f.generation))
+    let p2 = str_concat(p1, "] ")
+    let p3 = str_concat(p2, intent_name(intent))
+    let p4 = str_concat(p3, " score=")
+    let p5 = str_concat(p4, i64_to_str(f.score_bps))
+    let p6 = str_concat(p5, "bps tag=")
+    return str_concat(p6, f.tag)
+}
+
+pub fn test_clamp_bps_contract() {
+    assert(clamp_bps(-50) == 0)
+    assert(clamp_bps(0) == 0)
+    assert(clamp_bps(4250) == 4250)
+    assert(clamp_bps(10000) == 10000)
+    assert(clamp_bps(99999) == 10000)
+}
+
+pub fn assert_roundtrip_one(intent: SonarIntent, score: i64, tag: str) {
+    let frame = make_frame(3, intent, score, tag)
+    let pulse = encode_pulse(frame, "pod-alpha-seed")
+    match decode_pulse(pulse, 3, "pod-alpha-seed") {
+        Some(dec) => {
+            assert(dec.generation == 3)
+            assert(dec.score_bps == clamp_bps(score))
+            assert_str_eq(dec.tag, tag)
+            assert_str_eq(intent_name(intent_from_code(dec.intent_code)), intent_name(intent))
+        }
+        None => assert(false),
+    }
+}
+
+pub fn test_dialect_roundtrip_all_intents() {
+    assert_roundtrip_one(SonarIntent.Healthy, 0, "ok")
+    assert_roundtrip_one(SonarIntent.Throttle, 120, "burst")
+    assert_roundtrip_one(SonarIntent.Quarantine, 9800, "intruder")
+    assert_roundtrip_one(SonarIntent.Escalate, 10000, "crit")
+    assert_roundtrip_one(SonarIntent.Heartbeat, 500, "")
+}
+
+pub fn test_wrong_generation_cannot_decode() {
+    let frame = make_frame(1, SonarIntent.Quarantine, 9800, "intruder")
+    let pulse = encode_pulse(frame, "pod-seed-42")
+    match decode_pulse(pulse, 2, "pod-seed-42") {
+        Some(_) => assert(false),
+        None => assert(true),
+    }
+}
+
+pub fn test_wrong_pod_cannot_decode() {
+    let frame = make_frame(7, SonarIntent.Escalate, 7500, "probe")
+    let pulse = encode_pulse(frame, "pod-a")
+    match decode_pulse(pulse, 7, "pod-b") {
+        Some(_) => assert(false),
+        None => assert(true),
+    }
+}
+
+pub fn test_rosetta_translation() {
+    let frame = make_frame(1, SonarIntent.Quarantine, 9800, "intruder")
+    let human = translate_human(frame)
+    assert_str_eq(human, "[gen=1] QUARANTINE score=9800bps tag=intruder")
+}

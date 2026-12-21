@@ -1,0 +1,89 @@
+mod channel
+
+pub struct SealedPulse {
+    ct_hex: str,
+    honey_ct: str,
+    sig_hex: str,
+    generation: i64,
+}
+
+pub fn split_pk(kp: str) -> str {
+    return str_slice(kp, 0, 64)
+}
+
+pub fn split_sk(kp: str) -> str {
+    return str_slice(kp, 65, 129)
+}
+
+pub fn split_ct(enc: str) -> str {
+    return str_slice(enc, 0, 64)
+}
+
+pub fn split_ss(enc: str) -> str {
+    return str_slice(enc, 65, 129)
+}
+
+pub fn seal_with_key(
+    shared_key: secret[bytes[32]],
+    nonce: bytes[24],
+    sender_sk_hex: str,
+    pulse: str,
+    ct_hex: str,
+    generation: i64,
+) -> SealedPulse {
+    let hct: str = honey_encrypt(shared_key, nonce, pulse)
+    let sig_hex: str = pqc_sign(sender_sk_hex, hct)
+    return SealedPulse {
+        ct_hex: ct_hex,
+        honey_ct: hct,
+        sig_hex: sig_hex,
+        generation: generation,
+    }
+}
+
+pub fn open_with_key(
+    shared_key: secret[bytes[32]],
+    nonce: bytes[24],
+    env: SealedPulse,
+    decoy_prefix: str,
+) -> str {
+    return honey_decrypt(shared_key, nonce, env.honey_ct, decoy_prefix)
+}
+
+pub fn verify_pulse_sig(sender_pk_hex: str, env: SealedPulse) -> bool {
+    return pqc_verify(sender_pk_hex, env.honey_ct, env.sig_hex)
+}
+
+fn test_split_helpers() -> bool {
+    let pk: str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    let sk: str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+    let kp: str = str_concat(str_concat(pk, ":"), sk)
+    let got_pk: str = split_pk(kp)
+    let got_sk: str = split_sk(kp)
+    let got_ct: str = split_ct(kp)
+    let got_ss: str = split_ss(kp)
+    return str_eq(got_pk, pk) && str_eq(got_sk, sk) && str_eq(got_ct, pk) && str_eq(got_ss, sk)
+}
+
+fn test_seal_open_and_verify() -> bool {
+    let salt: bytes[16] = bytes_zero()
+    let nonce: bytes[24] = bytes_zero()
+    let version: u32 = 1
+    let shared_key: secret[bytes[32]] = crypto_kdf(secret("sonar-channel-test-key"), salt, version)
+    let wrong_key: secret[bytes[32]] = crypto_kdf(secret("sonar-channel-wrong-key"), salt, version)
+
+    let sender_sk_hex: str = "6161616161616161616161616161616161616161616161616161616161616161"
+    let sender_pk_hex: str = crypto_bytes_to_hex(crypto_blake2b("yant-mlkem768-pkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
+    let wrong_pk_hex: str = "0000000000000000000000000000000000000000000000000000000000000000"
+    let ct_hex: str = "1111111111111111111111111111111111111111111111111111111111111111"
+
+    let pulse: str = "PING:node-7:gen-3"
+    let env: SealedPulse = seal_with_key(shared_key, nonce, sender_sk_hex, pulse, ct_hex, 3)
+
+    let sig_ok: bool = verify_pulse_sig(sender_pk_hex, env)
+    let sig_bad: bool = verify_pulse_sig(wrong_pk_hex, env)
+    let opened: str = open_with_key(shared_key, nonce, env, "DECOY:")
+    let decoy: str = open_with_key(wrong_key, nonce, env, "DECOY:")
+
+    return sig_ok && !sig_bad && str_eq(opened, pulse) && !str_eq(decoy, pulse) && str_starts_with(decoy, "DECOY:")
+}

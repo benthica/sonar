@@ -1,0 +1,73 @@
+mod main
+
+import dialect
+import channel
+
+fn main() -> i64
+    uses [IO, Crypto.Rng]
+{
+    print("=== Sonar v0.1 — Private Evolving Swimmer Dialect ===")
+
+    // 1. Pod A ("seabox-pod-alpha", gen=1) establishes PQC keypairs & shared secret
+    let sender_kp: str = pqc_kem_keygen()
+    let receiver_kp: str = pqc_kem_keygen()
+    let wrong_kp: str = pqc_kem_keygen()
+
+    let sender_pk: str = split_pk(sender_kp)
+    let sender_sk: str = split_sk(sender_kp)
+    let receiver_pk: str = split_pk(receiver_kp)
+    let receiver_sk: str = split_sk(receiver_kp)
+    let wrong_sk: str = split_sk(wrong_kp)
+
+    let enc: str = pqc_kem_encap(receiver_pk)
+    let ct_hex: str = split_ct(enc)
+    let nonce: bytes[24] = csprng_bytes()
+
+    // 2. Encode compact Sonar pulse (~5x smaller than JSON) + seal with PQC & Honey Encryption
+    let frame: SonarFrame = make_frame(1, SonarIntent.Quarantine, 9800, "intruder")
+    let pulse: str = encode_pulse(frame, "seabox-pod-alpha")
+    print(str_concat("sonar_pulse (gen=1): ", pulse))
+
+    match pqc_kem_decap(receiver_sk, ct_hex) {
+        Ok(pod_secret) => {
+            let env: SealedPulse = seal_with_key(pod_secret, nonce, sender_sk, pulse, ct_hex, 1)
+            let sig_ok: bool = verify_pulse_sig(sender_pk, env)
+            print_bool(sig_ok)
+
+            // 3. Authorized pod peer decrypts, decodes dialect, and translates for Human (90/10)
+            let dec_pulse: str = open_with_key(pod_secret, nonce, env, "~0000.00120.")
+            print(str_concat("peer_decoded_pulse:  ", dec_pulse))
+            match decode_pulse(dec_pulse, 1, "seabox-pod-alpha") {
+                Some(f) => {
+                    print(str_concat("human_rosetta (10%): ", translate_human(f)))
+                }
+                None => {
+                    print("peer decode error")
+                }
+            }
+
+            // 4. Outsider with wrong PQC key gets plausible Honey decoy (zero error oracle!)
+            match pqc_kem_decap(wrong_sk, ct_hex) {
+                Ok(wrong_secret) => {
+                    let decoy: str = open_with_key(wrong_secret, nonce, env, "~0000.00120.")
+                    print(str_concat("outsider_honey_decoy: ", decoy))
+                    print_bool(str_starts_with(decoy, "~0000.00120."))
+                    print_bool(!str_eq(decoy, dec_pulse))
+                }
+                Err(e) => { print(e) }
+            }
+        }
+        Err(e) => { print(e) }
+    }
+
+    // 5. Generation rotation (gen=1 -> gen=2) mutates dialect lexicon automatically
+    let frame_g2: SonarFrame = make_frame(2, SonarIntent.Quarantine, 9800, "intruder")
+    let pulse_g2: str = encode_pulse(frame_g2, "seabox-pod-alpha")
+    print(str_concat("sonar_pulse (gen=2): ", pulse_g2))
+    match decode_pulse(pulse_g2, 1, "seabox-pod-alpha") {
+        Some(_) => { print("unexpected gen1 decode") }
+        None => { print("gen1_listener_on_gen2_pulse: rejected (dialect evolved)") }
+    }
+
+    return 0
+}
