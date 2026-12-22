@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/sonar_logo.svg" width="120" height="120" alt="Sonar — Pixel Sonar Rings logo">
+  <img src="assets/sonar_banner.jpg" width="100%" alt="Sonar — Private Acoustic Dialect in Yant">
 </p>
 
 <h1 align="center">Sonar (<code>v0.2.0</code>)</h1>
