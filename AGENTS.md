@@ -1,6 +1,6 @@
 # AGENTS.md — Working Guide for AI Agents on `sonar`
 
-`sonar` (`v0.2.0`) is a private, generation-mutating acoustic dialect for autonomous [Seabox](https://github.com/__ORG_ISURUSNA__/seabox) Swimmers, written in **[Isurus](https://github.com/__ORG_ISURUSNA__/isurus)** (`v2.6+`) with NIST FIPS-203 X-Wing Hybrid KEM, NIST FIPS-204 ML-DSA-65 signatures, Honey Encryption decoys, a forward-secrecy ratchet, and a 10% Rosetta Stone CLI translator.
+`sonar` (`v0.2.0`) is a private, generation-mutating acoustic dialect for autonomous [Seabox](https://github.com/benthica/seabox) Swimmers, written in **[Isurus](https://github.com/benthica/isurus)** (`v2.6+`) with NIST FIPS-203 X-Wing Hybrid KEM, NIST FIPS-204 ML-DSA-65 signatures, Honey Encryption decoys, a forward-secrecy ratchet, and a 10% Rosetta Stone CLI translator.
 
 ## Core Invariants (Never Violate)
 
