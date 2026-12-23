@@ -27,12 +27,14 @@ pub fn intent_to_code(i: SonarIntent) -> i64 {
 }
 
 pub fn intent_from_code(code: i64) -> SonarIntent {
-    if code == 0 { return SonarIntent.Healthy }
-    if code == 1 { return SonarIntent.Throttle }
-    if code == 2 { return SonarIntent.Quarantine }
-    if code == 3 { return SonarIntent.Escalate }
-    if code == 4 { return SonarIntent.Heartbeat }
-    return SonarIntent.Escalate
+    match code {
+        0 => { return SonarIntent.Healthy }
+        1 => { return SonarIntent.Throttle }
+        2 => { return SonarIntent.Quarantine }
+        3 => { return SonarIntent.Escalate }
+        4 => { return SonarIntent.Heartbeat }
+        _ => { return SonarIntent.Escalate }
+    }
 }
 
 pub fn make_frame(generation: i64, intent: SonarIntent, score_bps: i64, tag: str) -> SonarFrame {
