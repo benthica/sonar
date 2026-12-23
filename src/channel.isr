@@ -73,7 +73,7 @@ fn test_seal_open_and_verify() -> bool {
     let wrong_key: secret[bytes[32]] = crypto_kdf(secret("sonar-channel-wrong-key"), salt, version)
 
     let sender_sk_hex: str = "6161616161616161616161616161616161616161616161616161616161616161"
-    let sender_pk_hex: str = crypto_bytes_to_hex(crypto_blake2b("yant-mlkem768-pkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
+    let sender_pk_hex: str = crypto_bytes_to_hex(crypto_blake2b("isurus-mlkem768-pkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
     let wrong_pk_hex: str = "0000000000000000000000000000000000000000000000000000000000000000"
     let ct_hex: str = "1111111111111111111111111111111111111111111111111111111111111111"
 
