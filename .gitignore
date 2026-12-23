@@ -1,4 +1,4 @@
 *.ytrace
 *.exe
 target/
-.yant-cache/
+.isr-cache/
