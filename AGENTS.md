@@ -11,7 +11,7 @@
 3. **Zero-oracle & constant-time security**:
    - Maintain `secret[bytes[32]]` typing, `ct_eq` constant-time checks, and Honey Encryption zero-oracle decoy behavior (`honey_encrypt`/`honey_decrypt`).
    - Never expose raw keys or introduce error oracles on invalid keys/pulses.
-4. **Preserve visual assets**: Keep `assets/sonar_banner.jpg` as the `README.md` hero banner (21:9, 16-bit pixel art) and retain `assets/sonar_logo.svg` for square icon usage.
+4. **Preserve visual assets**: Keep `assets/sonar_banner.jpg` as the `README.md` hero banner (21:9, Capability Keystone blueprint) and retain `assets/sonar_logo.jpg (and assets/sonar_logo.svg)` for square icon usage.
 
 ## Module Map
 
