@@ -3,35 +3,51 @@ name: CI
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'assets/**'
+      - '**.md'
+      - 'LICENSE'
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'assets/**'
+      - '**.md'
+      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify-sonar:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build Yant compiler from benthica/yant
-        run: |
-          git clone --depth 1 https://github.com/benthica/yant.git /tmp/yant
-          cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
-          echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
+      - uses: benthica/setup-isurus@main
+        with:
+          version: latest
       - name: Check manifest policy, CLI translator, pure modules audit & formal proofs
         run: |
-          yant check --manifest yant.toml
-          yant check src/translate.yant
-          yant audit src/dialect.yant | grep "pure module"
-          yant audit src/channel.yant | grep "pure module"
-          yant audit src/ratchet.yant | grep "pure module"
-          yant prove --emit-smt2 src/dialect.yant
-          yant prove --emit-smt2 src/ratchet.yant
+          isurus check --manifest isurus.toml
+          isurus check src/translate.isr
+          isurus audit src/dialect.isr | grep "pure module"
+          isurus audit src/channel.isr | grep "pure module"
+          isurus audit src/ratchet.isr | grep "pure module"
+          isurus prove --emit-smt2 src/dialect.isr
+          isurus prove --emit-smt2 src/ratchet.isr
       - name: Run dialect, channel & ratchet unit tests
         run: |
-          yant test --ai src/dialect.yant
-          yant test --ai src/channel.yant
-          yant test --ai src/ratchet.yant
-      - name: Run live Sonar v0.2 demo & CLI Rosetta Translator
+          isurus test --ai src/dialect.isr
+          isurus test --ai src/channel.isr
+          isurus test --ai src/ratchet.isr
+      - name: Run live Sonar v0.3 demo & CLI Rosetta Translator
         run: |
-          yant run --manifest yant.toml
-          yant run src/translate.yant -- --pulse "#a331.09800.intruder" --gen 1 --pod seabox-pod-alpha
+          isurus run --manifest isurus.toml
+          isurus run src/translate.isr -- --pulse "#a331.09800.intruder" --gen 1 --pod seabox-pod-alpha
