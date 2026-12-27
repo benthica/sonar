@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/sonar_banner.jpg" width="100%" alt="Sonar — Private Acoustic Dialect in Isurus">
+  <img src="assets/brand/banner.jpg" width="100%" alt="Sonar — Private Acoustic Dialect in Isurus">
 </p>
 
 <h1 align="center">Sonar (<code>v0.2.0</code>)</h1>
