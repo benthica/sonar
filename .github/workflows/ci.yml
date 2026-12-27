@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: benthica/setup-isurus@main
         with:
-          version: latest
+          version: v3.5.0
       - name: Check manifest policy, CLI translator, pure modules audit & formal proofs
         run: |
           isurus check --manifest isurus.toml
