@@ -7,6 +7,10 @@ import ratchet
 fn main() -> i64
     uses [IO, Crypto.Rng]
 {
+    print(" ╔═╗ ╔═╗ ╔╗╔ ╔═╗ ╦═╗")
+    print(" ╚═╗ ║ ║ ║║║ ╠═╣ ╠╦╝")
+    print(" ╚═╝ ╚═╝ ╝╚╝ ╩ ╩ ╩╚═  v0.2")
+    print(" ──────────────────────────")
     print("=== Sonar v0.2 — X-Wing (FIPS-203) + ML-DSA-65 (FIPS-204) + Acoustic Ratchet ===")
 
     // 1. Real Post-Quantum Keypairs: X-Wing KEM (ML-KEM-768 + X25519) & ML-DSA-65 signatures
