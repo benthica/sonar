@@ -19,7 +19,7 @@ Swimmers inside a pod communicate in **compact, generation-mutating Sonar pulses
 | **1. Compact Dialect & Evolving Lexicon** | [`src/dialect.isr`](src/dialect.isr) | Pure `uses []` (`pure module`) — fixed-offset pulses (`<sigil><token4>.<score5>.<tag>`), `pod_lexicon_token` mutates on every `generation` & `pod_seed` (`ct_eq` constant-time check), `clamp_bps` formally provable via `isurus prove --emit-smt2` |
 | **2. Post-Quantum + Honey Envelope** | [`src/channel.isr`](src/channel.isr) | Pure `uses []` (`pure module`) — `secret[bytes[32]]` key handling and `honey_encrypt`/`honey_decrypt` zero-oracle decoy generation |
 | **3. Forward-Secrecy Acoustic Ratchet** | [`src/ratchet.isr`](src/ratchet.isr) | Pure `uses []` (`pure module`) — irreversible BLAKE2b chain-key ratchet (`ratchet_init` -> `ratchet_next` -> `ratchet_pulse_token`), `rt_clamp_step` formally provable via `isurus prove --emit-smt2` |
-| **4. Human Rosetta Stone CLI (90/10)** | [`src/translate.isr`](src/translate.isr) | Standalone CLI (`uses [IO, Env, Clock]`) — parses `--pulse`, `--pod`, `--gen` via `cli_flag`, formats UTC timestamps via `time_format_utc`, and translates valid pod pulses to `[<utc>] ROSETTA: [gen=1] QUARANTINE score=9800bps tag=intruder` |
+| **4. Human Rosetta Stone CLI (90/10)** | [`src/translate.isr`](src/translate.isr) | Standalone CLI (`uses [IO, CLI, Clock]`) — translates valid pod pulses to text or JSON with UTC timestamps |
 | **5. Live Pod Demo (FIPS-203 / FIPS-204)** | [`src/main.isr`](src/main.isr) + [`isurus.toml`](isurus.toml) | Declares only `uses [IO, Crypto.Rng]`; `[policy]` denies `Proc`, `FS.Write`, `Net.Http`, `Net.Https`, `FFI` |
 
 ---
@@ -71,6 +71,8 @@ isurus run --manifest isurus.toml
 # 5. Run standalone CLI Rosetta Translator
 isurus run src/translate.isr -- --pulse "#a331.09800.intruder" --gen 1 --pod seabox-pod-alpha
 ```
+
+For scripts, append `--json`. A successful translation prints one JSON object with `timestamp` (UTC), `generation`, `intent`, `score_bps`, and `tag`. Omitting `--gen` selects generation `1`. An invalid generation exits with status `1`, and a pulse that cannot be decoded for the supplied pod and generation exits with status `2`.
 
 ## Benthica Ecosystem
 
