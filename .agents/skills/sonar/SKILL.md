@@ -5,7 +5,7 @@ description: Work safely on Sonar (private, generation-mutating PQC acoustic dia
 
 # Sonar Skill
 
-Sonar (`v0.2.0`) is a private, generation-mutating acoustic dialect for autonomous Seabox Swimmers written in Isurus (`v2.6+`).
+Sonar (`v0.2.0`) is a private, generation-mutating acoustic dialect for autonomous Seabox Swimmers written in Isurus (`v3.5.0+`).
 
 ## Core Invariants
 - Keep `src/dialect.isr`, `src/channel.isr`, and `src/ratchet.isr` strictly pure (`uses []`, zero ambient I/O/network).
