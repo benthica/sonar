@@ -5,7 +5,7 @@
 <h1 align="center">Sonar (<code>v0.2.0</code>)</h1>
 
 <p align="center">
-  <strong>Private, evolving acoustic dialect for autonomous <a href="https://github.com/benthica/seabox">Seabox</a> Swimmers — written in <a href="https://github.com/benthica/isurus">Isurus</a> (<code>v2.6+</code>).</strong>
+  <strong>Private, evolving acoustic dialect for autonomous <a href="https://github.com/benthica/seabox">Seabox</a> Swimmers — written in <a href="https://github.com/benthica/isurus">Isurus</a> (<code>v3.5.0+</code>).</strong>
 </p>
 
 Swimmers inside a pod communicate in **compact, generation-mutating Sonar pulses** (`#a331.09800.intruder`) sealed with **real NIST FIPS-203 X-Wing Hybrid KEM (`crypto_xwing_*`)**, **real NIST FIPS-204 ML-DSA-65 Signatures (`crypto_mldsa65_*`)**, **Honey Encryption (`honey_encrypt`/`honey_decrypt`)**, and a **one-way Forward-Secrecy Acoustic Ratchet (`src/ratchet.isr`)** — so outsiders guessing keys receive plausible fake Sonar decoys with zero error oracle, while authorized human operators retain a **10% Rosetta Stone** CLI translator (`src/translate.isr`).
@@ -46,7 +46,7 @@ gen1_listener_on_gen2_pulse: rejected (dialect evolved)
 
 ## Quick Start
 
-Requires [`isurus`](https://github.com/benthica/isurus) (`v2.6.0+`) and a C99 compiler (`cc`, `clang`, `gcc`, or `zig cc`).
+Requires [`isurus`](https://github.com/benthica/isurus) (`v3.5.0+`) and a C99 compiler (`cc`, `clang`, `gcc`, or `zig cc`).
 
 ```sh
 # 1. Check types and deny policy (isurus.toml) + standalone Rosetta CLI
