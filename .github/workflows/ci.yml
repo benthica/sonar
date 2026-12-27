@@ -51,3 +51,18 @@ jobs:
         run: |
           isurus run --manifest isurus.toml
           isurus run src/translate.isr -- --pulse "#a331.09800.intruder" --gen 1 --pod seabox-pod-alpha
+      - name: Verify Rosetta JSON output and invalid generation handling
+        run: |
+          output=$(isurus run src/translate.isr -- --pulse '#a331.09800.intruder' --gen 1 --json)
+          python3 - "$output" <<'PY'
+          import json, sys
+          from datetime import datetime
+          result = json.loads(sys.argv[1])
+          datetime.strptime(result.pop('timestamp'), '%Y-%m-%dT%H:%M:%SZ')
+          assert result == {'generation': 1, 'intent': 'QUARANTINE', 'score_bps': 9800, 'tag': 'intruder'}
+          PY
+          for generation in invalid -1 9223372036854775808 ''; do
+            status=0
+            isurus run src/translate.isr -- --pulse '#a331.09800.intruder' "--gen=$generation" || status=$?
+            test "$status" -eq 1
+          done
